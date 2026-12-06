@@ -16,6 +16,7 @@ const CallingsPage = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
+    const [showCancelled, setShowCancelled] = useState(false);
 
     const { data: callings, isLoading } = useQuery({
         queryKey: ['bishopric', 'callings'],
@@ -31,11 +32,16 @@ const CallingsPage = () => {
 
     const existingNames = useMemo(() => (callings ?? []).filter((calling) => calling.id !== editingId).map((calling) => calling.person_name), [callings, editingId]);
 
+    const cancelledCount = useMemo(() => (callings ?? []).filter((calling) => calling.date_rejected).length, [callings]);
+
     const filteredCallings = useMemo(() => {
         const term = searchTerm.trim().toLowerCase();
-        if (!term) return callings ?? [];
-        return (callings ?? []).filter((calling) => calling.person_name.toLowerCase().includes(term) || calling.calling_name.toLowerCase().includes(term));
-    }, [callings, searchTerm]);
+        return (callings ?? []).filter((calling) => {
+            if (!showCancelled && calling.date_rejected) return false;
+            if (!term) return true;
+            return calling.person_name.toLowerCase().includes(term) || calling.calling_name.toLowerCase().includes(term);
+        });
+    }, [callings, searchTerm, showCancelled]);
 
     const saveMutation = useMutation({
         mutationFn: async (values: CallingFormValues) => {
@@ -165,7 +171,12 @@ const CallingsPage = () => {
                 </div>
             </div>
 
-            <Input.Search size="large" allowClear placeholder="Search by name or calling" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} className="w-full sm:max-w-sm" />
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Input.Search size="large" allowClear placeholder="Search by name or calling" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} className="w-full sm:max-w-sm" />
+                <Button size="large" type={showCancelled ? 'primary' : 'default'} onClick={() => setShowCancelled((value) => !value)} className="w-full sm:w-auto">
+                    {showCancelled ? 'Hide cancelled' : `Show cancelled${cancelledCount ? ` (${cancelledCount})` : ''}`}
+                </Button>
+            </div>
 
             <div className="md:hidden">
                 <CallingCards {...rowProps} />
